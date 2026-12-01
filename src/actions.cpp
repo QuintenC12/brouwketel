@@ -115,7 +115,10 @@ void action_schema_stap_select(lv_event_t *e) {
 }
 
 void action_schema_annuleren(lv_event_t *e) {
-    if (brouw.automatisch) net_verbreek();
+    if (brouw.automatisch) {
+        net_meld("stop");   // de website heeft al een sessie aangemaakt: die moet weten dat ze niet doorgaat
+        net_verbreek();
+    }
     ui_ga_naar(SCREEN_ID_MAIN);
 }
 

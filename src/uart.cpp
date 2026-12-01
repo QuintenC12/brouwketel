@@ -16,6 +16,7 @@
  */
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include <esp_random.h>
 #include <string.h>
 #include "ui/screens.h"
 #include "ui/actions.h"
@@ -76,7 +77,16 @@ struct Melding {
 #define MAX_WACHTEND 8
 static Melding  wachtend[MAX_WACHTEND];
 static int      aantal_wachtend = 0;
-static uint16_t volgnummer = 0;
+static uint16_t volgnummer = 0;  // bij het opstarten willekeurig gezet, zie hw_init
+
+/* Niels onthoudt de laatste nummers om dubbele berichten te negeren. Na een
+ * herstart van het scherm opnieuw bij 1 beginnen zou dus dezelfde nummers geven
+ * als de vorige keer, en dan gooit Niels bv. "stop" of het verslag weg (wel een
+ * ack, geen MQTT). Daarom een willekeurig beginpunt, en nooit 0. */
+static uint16_t volgend_nr() {
+    if (++volgnummer == 0) volgnummer = 1;
+    return volgnummer;
+}
 
 // Brouwverslag dat op een ack wacht (eigen buffer: te lang voor een melding)
 static char     verslag_regel[NIELS_MAX_REGEL + 1];
@@ -277,7 +287,7 @@ static void recept_ontvangen(JsonDocument &doc) {
 
     const char *reden = recept_overnemen(doc);
     JsonDocument antwoord;                         // de server laten weten of het recept klopt
-    antwoord["nr"] = ++volgnummer;
+    antwoord["nr"] = volgend_nr();
     antwoord["naam"] = reden ? "recept_fout" : "recept_ok";
     if (reden) antwoord["reden"] = reden;
     stuur_melding(antwoord);
@@ -403,6 +413,7 @@ void hw_init() {
     niels.end();                   // main.cpp heeft Serial al gestart
     niels.setRxBufferSize(2048);   // het recept is één lange regel
     niels.begin(NIELS_BAUD);       // standaardpinnen van UART0: IO44 (RX), IO43 (TX)
+    volgnummer = (uint16_t)(esp_random() % 60000);   // zie volgend_nr
     kabel_ok = true;
 }
 
@@ -499,7 +510,7 @@ void net_verbreek() {
 void net_meld(const char *gebeurtenis) {
     Serial.printf("[net] melding: %s\n", gebeurtenis);
     JsonDocument doc;
-    doc["nr"] = ++volgnummer;
+    doc["nr"] = volgend_nr();
     doc["naam"] = gebeurtenis;
     // extra gegevens voor de webapp, zie hoofdstuk 4 van het regelboekje
     if (strcmp(gebeurtenis, "volgende_stap") == 0) {
@@ -517,7 +528,7 @@ void net_meld(const char *gebeurtenis) {
 void net_meld_fout(const char *gebeurtenis, const char *reden) {
     Serial.printf("[net] melding: %s (%s)\n", gebeurtenis, reden);
     JsonDocument doc;
-    doc["nr"] = ++volgnummer;
+    doc["nr"] = volgend_nr();
     doc["naam"] = gebeurtenis;
     doc["reden"] = reden;
     stuur_melding(doc);
@@ -535,7 +546,7 @@ void net_meld_meting(const char *soort, int stap, float waarde) {
     if (stap < 0) Serial.printf("[net] %s na het koken: %.3f\n", soort, waarde);
     else          Serial.printf("[net] %s stap %d: %.3f\n", soort, stap + 1, waarde);
     JsonDocument doc;
-    doc["nr"] = ++volgnummer;
+    doc["nr"] = volgend_nr();
     doc["naam"] = soort;
     if (stap < 0) doc["fase"] = "koken";      // na het koken
     else          doc["stap"] = stap + 1;
@@ -565,7 +576,7 @@ static void verslag_herhalen() {
 
 void net_stuur_verslag(const char *json) {
     if (!kabel_ok || json[0] != '{') return;
-    verslag_nr = ++volgnummer;
+    verslag_nr = volgend_nr();
     int n = snprintf(verslag_regel, sizeof verslag_regel, "%s {\"nr\":%u,%s",
                      OND_VERSLAG, verslag_nr, json + 1);
     if (n < 0 || n >= (int)sizeof verslag_regel) {
