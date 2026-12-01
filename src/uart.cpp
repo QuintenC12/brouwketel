@@ -355,6 +355,23 @@ static void start_van_website() {
     action_schema_start(NULL);
 }
 
+/* ---------------- stappen vanaf de website ---------------- */
+
+static void opdracht_van_website(JsonDocument &doc) {
+    const char *opdracht = doc["opdracht"] | "";
+    const char *reden = brouwer_website_opdracht(opdracht);
+    if (reden) Serial.printf("[net] opdracht %s van de website geweigerd: %s\n", opdracht, reden);
+    else       Serial.printf("[net] opdracht %s van de website\n", opdracht);
+
+    JsonDocument antwoord;
+    antwoord["nr"] = volgend_nr();
+    antwoord["naam"] = "opdracht";
+    antwoord["opdracht"] = opdracht;
+    antwoord["ok"] = reden == NULL;
+    if (reden) antwoord["reden"] = reden;
+    stuur_melding(antwoord);
+}
+
 /* ---------------- ontvangen ---------------- */
 
 static void regel_verwerken(char *regel) {
@@ -383,6 +400,8 @@ static void regel_verwerken(char *regel) {
         if (doc["nr"].is<int>()) ack_ontvangen(doc["nr"]);
     } else if (strcmp(onderwerp, OND_BROUW_START) == 0) {
         start_van_website();
+    } else if (strcmp(onderwerp, OND_BROUW_OPDRACHT) == 0) {
+        opdracht_van_website(doc);
     }
     // onbekend onderwerp: negeren
 }

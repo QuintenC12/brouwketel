@@ -609,3 +609,110 @@ void action_qr_terug(lv_event_t *e) {
 void action_zoemer_toggle(lv_event_t *e) {}
 void action_alarm_test(lv_event_t *e)    { hw_zoemer(ZOEMER_ALARM); }
 void action_start_action1(lv_event_t *e) {}
+
+/* ======================================================================
+ * Opdrachten van de website (cmd/next, cmd/pause, cmd/resume, cmd/stop)
+ *
+ * De website en het scherm lopen gelijk: een opdracht doet precies wat de
+ * knop op het scherm op dat moment doet. Geeft NULL terug als het gelukt is,
+ * anders de reden waarom niet (die gaat terug naar de website).
+ * ====================================================================== */
+
+/* Staat er iemand iets in te vullen op het scherm? Dan niet tussenkomen. */
+static bool scherm_bezet() {
+    switch (ui_huidig_scherm()) {
+    case SCREEN_ID_NUMPAD:
+    case SCREEN_ID_STAP_BEWERKEN:
+    case SCREEN_ID_STOP_BEVESTIGEN:
+    case SCREEN_ID_INSTELLINGEN:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* "next" = de hoofdknop van wat er nu op het scherm staat */
+static const char *opdracht_volgende() {
+    ScreensEnum scherm = ui_huidig_scherm();
+
+    // Na het koken: SG en pH overslaan, dan het overzicht sluiten
+    if (brouw.fase == FASE_GEEN) {
+        if (scherm == SCREEN_ID_NUMPAD && verslag_actief()) { action_numpad_annuleren(NULL); return NULL; }
+        if (scherm == SCREEN_ID_OVERZICHT)                  { action_overzicht_klaar(NULL);   return NULL; }
+        if (scherm == SCREEN_ID_SCHEMA && brouw.automatisch && brouw.aantal_stappen > 0) {
+            action_schema_start(NULL);
+            return NULL;
+        }
+        return "er loopt geen brouwsessie";
+    }
+    if (brouw.sensor_fout)     return "de temperatuursensor geeft een fout";
+    if (brouw.gepauzeerd)      return "de brouwsessie is gepauzeerd";
+    if (!brouw.automatisch)    return "het scherm staat in manuele modus";
+    if (scherm_bezet())        return "er wordt iets ingevuld op het scherm";
+
+    switch (brouw.fase) {
+    case FASE_MAISCHEN:
+        if (brouw.mout == MOUT_OPWARMEN) return "de ketel warmt nog op voor stap 1";
+        if (brouw.mout != MOUT_KLAAR) {           // "Mout toegevoegd", daarna "Start maischen"
+            brouwer_mout_bevestigen();
+            return NULL;
+        }
+        // Rest van deze stap overslaan: de volgende seconde begint de volgende stap
+        brouw.op_temp = true;
+        brouw.resterend_s = 0;
+        return NULL;
+
+    case FASE_SPOELEN:                            // "Start koken" (overzicht van het koken overslaan)
+        action_kook_overzicht_start(NULL);
+        return NULL;
+
+    case FASE_KOKEN:
+        if (brouw.hop_alarm_actief) { action_hop_toegevoegd(NULL); return NULL; }
+        return "er wacht geen hopgift";
+
+    default:
+        return "er loopt geen brouwsessie";
+    }
+}
+
+static const char *opdracht_pauze() {
+    if (brouw.fase != FASE_MAISCHEN && brouw.fase != FASE_KOKEN) return "pauzeren kan alleen tijdens maischen of koken";
+    if (brouw.gepauzeerd)  return "de brouwsessie is al gepauzeerd";
+    if (brouw.sensor_fout) return "de temperatuursensor geeft een fout";
+    ScreensEnum verwacht = brouw.fase == FASE_MAISCHEN ? SCREEN_ID_MAISCHEN : SCREEN_ID_KOKEN;
+    if (ui_huidig_scherm() != verwacht) return "er wordt iets ingevuld op het scherm";
+    action_pauze(NULL);
+    return NULL;
+}
+
+static const char *opdracht_hervat() {
+    if (!brouw.gepauzeerd) return "de brouwsessie is niet gepauzeerd";
+    if (brouw.fase == FASE_MAISCHEN) {
+        if (ui_huidig_scherm() != SCREEN_ID_MAISCHEN_PAUZE) return "er wordt iets ingevuld op het scherm";
+        action_hervatten(NULL);
+        return NULL;
+    }
+    if (brouw.fase == FASE_KOKEN) {
+        if (ui_huidig_scherm() != SCREEN_ID_KOKEN) return "er wordt iets ingevuld op het scherm";
+        action_pauze(NULL);          // op het kookscherm wisselt de knop tussen pauze en hervat
+        return NULL;
+    }
+    return "de brouwsessie is niet gepauzeerd";
+}
+
+static const char *opdracht_stop() {
+    if (brouw.fase != FASE_GEEN) { action_stop_bevestigen(NULL); return NULL; }
+    if (ui_huidig_scherm() == SCREEN_ID_SCHEMA && brouw.automatisch) {
+        action_schema_annuleren(NULL);
+        return NULL;
+    }
+    return "er loopt geen brouwsessie";
+}
+
+const char *brouwer_website_opdracht(const char *opdracht) {
+    if (strcmp(opdracht, "next") == 0)   return opdracht_volgende();
+    if (strcmp(opdracht, "pause") == 0)  return opdracht_pauze();
+    if (strcmp(opdracht, "resume") == 0) return opdracht_hervat();
+    if (strcmp(opdracht, "stop") == 0)   return opdracht_stop();
+    return "onbekende opdracht";
+}
