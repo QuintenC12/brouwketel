@@ -36,6 +36,12 @@ Typen:
                             wifi verbonden (de schakelaar Modus moet terug naar Werking)
     opslaan fout            formulier opslaan met een fout wachtwoord: hotspot dicht,
                             na 5 s vanzelf weer open (schakelaar moet mee naar Configuratie)
+    web start               de website drukt op Start (brouw/start)
+    web next                de website drukt op de volgende stap (brouw/opdracht): wat de
+                            hoofdknop op het scherm nu doet (mout toegevoegd, start maischen,
+                            maischstap overslaan, start koken, hop toegevoegd, SG/pH overslaan, ...)
+    web pause / web resume  de website pauzeert / gaat verder
+    web stop                de website stopt de brouwsessie
     stop                    afsluiten
     alles anders            gaat letterlijk naar het scherm, bijv.:
                             net/status {"status":"verbonden"}
@@ -168,6 +174,10 @@ def main():
             toestand["praat"] = invoer == "praat"
         elif invoer in ("stuur aan", "stuur uit"):
             toestand["stuur_tonen"] = invoer == "stuur aan"
+        elif invoer == "web start":
+            stuur(poort, "brouw/start {}")
+        elif len(woorden) == 2 and woorden[0] == "web" and woorden[1] in ("next", "pause", "resume", "stop"):
+            stuur(poort, "brouw/opdracht " + json.dumps({"opdracht": woorden[1]}))
         elif invoer == "recept lang":
             stuur(poort, "recept " + json.dumps(LANG_RECEPT))
         elif invoer == "recept":

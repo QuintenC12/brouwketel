@@ -52,6 +52,12 @@
 #define OND_ACK             "ack"              // {"nr":7}   antwoord op brouw/meld
 #define OND_BROUW_START     "brouw/start"      // {}   de website vraagt om te starten (cmd/start)
                                                // het scherm antwoordt met brouw/meld "start" of "start_fout" + "reden"
+#define OND_BROUW_OPDRACHT  "brouw/opdracht"   // {"opdracht":"next"}   een stap van de website (cmd/next, cmd/pause, cmd/resume, cmd/stop)
+                                               // next = de hoofdknop van wat er nu op het scherm staat (mout toegevoegd,
+                                               // start maischen, volgende maischstap, start koken, hop toegevoegd, ...)
+                                               // het scherm antwoordt met brouw/meld {"naam":"opdracht","opdracht":"next","ok":true}
+                                               // of "ok":false + "reden"; Niels ESP maakt er de ack voor de website van
+                                               // (en zet deze melding NIET op MQTT brouw/melding)
 #define OND_NET_TOESTAND    "net/toestand"     // {"wifi":true,"mqtt":true,"online":true,"modus":"werking","ssid":"projectnetwork5G","server":"192.168.0.10","poort":1883}
                                                // alleen bij een verandering (wifi/mqtt/server/modus/instellingen) en als antwoord op net/vraag
                                                // wifi = verbonden met het wifi-netwerk, mqtt = verbonden met de broker

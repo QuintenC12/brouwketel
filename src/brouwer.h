@@ -146,6 +146,11 @@ void numpad_open(const char *titel, const char *waarde, const char *info, Numpad
  * klaar() en annuleren() mogen zelf een nieuw numpad openen (vragen na elkaar). */
 void numpad_bij_annuleren(void (*annuleren)());
 
+/* ---- Opdrachten van de website (actions.cpp) ----
+ * "next", "pause", "resume" of "stop": doet wat de knop op het scherm nu doet.
+ * NULL = gelukt, anders de reden waarom niet. */
+const char *brouwer_website_opdracht(const char *opdracht);
+
 /* ---- Brouwverslag (verslag.cpp) ---- */
 void verslag_onthoud_recept(const Recept &r);   // recept van de server = het plan
 void verslag_begin();                           // bij de start van de sessie
