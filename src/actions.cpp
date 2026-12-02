@@ -662,8 +662,10 @@ static const char *opdracht_volgende() {
         brouw.resterend_s = 0;
         return NULL;
 
-    case FASE_SPOELEN:                            // "Start koken" (overzicht van het koken overslaan)
-        action_kook_overzicht_start(NULL);
+    case FASE_SPOELEN:
+        // Zoals op het scherm: eerst het overzicht van het koken, de volgende next start het koken
+        if (lv_obj_has_flag(objects.rinse_kook, LV_OBJ_FLAG_HIDDEN)) action_start_koken(NULL);
+        else                                                          action_kook_overzicht_start(NULL);
         return NULL;
 
     case FASE_KOKEN:
