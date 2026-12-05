@@ -44,6 +44,10 @@
 #define OND_NET_MODUS       "net/modus"        // {"modus":"configuratie"} of {"modus":"werking"}   alleen als de schakelaar verandert
                                                // configuratie = hotspot + wifi-formulier open (wifi en MQTT gaan uit)
                                                // Niels ESP voert het gewoon uit; antwoord via net/toestand
+#define OND_HERSTART        "ketel/herstart"   // {}   knop "Opnieuw proberen" na een sensorfout
+                                               // Niels ESP start de temperatuursensor opnieuw op (MAX31865 opnieuw initialiseren),
+                                               // zet verwarming en pomp uit en wist de vergrendeling (overtemperatuur);
+                                               // antwoord via de volgende ketel/temp (ok:true = sensor werkt weer)
 
 /* ---- Niels ESP -> scherm ---- */
 #define OND_TEMP            "ketel/temp"       // {"temp":65.3,"ok":true,"vermogen":40}   elke seconde (vermogen in % van de PID)

@@ -52,6 +52,10 @@ static int      vermogen = 0;       // uitkomst van de PID op Niels ESP, in %
 static bool     sensor_ok = false;
 static bool     ooit_temp = false;
 static uint32_t laatste_temp = 0;
+static bool     herstart_bezig = false;    // ketel/herstart gestuurd: ok:true telt pas na HERSTART_NEGEER_MS
+static uint32_t herstart_tijd = 0;
+#define HERSTART_NEGEER_MS 300             // een ketel/temp van vlak voor de herstart telt niet
+static uint32_t zoemer_tot = 0;            // hw_zoemer_kort: zoemer uit op dit moment (0 = niet)
 
 // Configuratiemodus (schakelaar op Instellingen) en wat Niels ESP over het netwerk meldt
 static bool     gewenst_config = false;     // stand van de schakelaar Modus (net/modus alleen bij een verandering)
@@ -386,6 +390,10 @@ static void regel_verwerken(char *regel) {
     if (strcmp(onderwerp, OND_TEMP) == 0) {
         if (!contact()) Serial.println("[uart] contact met Niels ESP");
         sensor_ok = doc["ok"] | false;
+        if (herstart_bezig) {
+            if (millis() - herstart_tijd < HERSTART_NEGEER_MS) sensor_ok = false;
+            else herstart_bezig = false;
+        }
         temp = doc["temp"] | -127.0f;
         vermogen = doc["vermogen"] | 0;
         laatste_temp = millis();
@@ -466,6 +474,7 @@ void hw_tick() {
         doc.to<JsonObject>();
         stuur(OND_NET_VRAAG, doc);
     }
+    if (zoemer_tot && (int32_t)(millis() - zoemer_tot) >= 0) hw_zoemer(ZOEMER_UIT);
     meldingen_herhalen();
     verslag_herhalen();
     if (verbind_fase) verbinden_volgen();
@@ -499,7 +508,25 @@ void hw_zoemer(Zoemer soort) {
     const char *naam = soort == ZOEMER_ALARM ? "alarm" : soort == ZOEMER_MELDING ? "melding" : "uit";
     Serial.printf("[hw] zoemer: %s\n", naam);
     gewenst_zoemer = soort;
+    zoemer_tot = 0;
     stuur_stuur();
+}
+
+void hw_zoemer_kort(int ms) {
+    if (gewenst_zoemer != ZOEMER_UIT) return;   // er loopt al een melding of alarm: niet stoppen
+    hw_zoemer(ZOEMER_MELDING);
+    zoemer_tot = millis() + ms;
+    if (!zoemer_tot) zoemer_tot = 1;
+}
+
+void hw_sensor_herstart() {
+    Serial.println("[hw] sensor opnieuw opstarten (ketel/herstart)");
+    sensor_ok = false;               // pas weer ok na een nieuwe meting
+    herstart_bezig = true;
+    herstart_tijd = millis();
+    JsonDocument doc;
+    doc.to<JsonObject>();
+    stuur(OND_HERSTART, doc);
 }
 
 bool hw_sensor_ok() {

@@ -18,7 +18,10 @@ void  hw_verwarming_uit();
  * Hoe het klinkt, beslist Niels ESP; het blijft gaan tot ZOEMER_UIT. */
 enum Zoemer { ZOEMER_UIT, ZOEMER_MELDING, ZOEMER_ALARM };
 void  hw_zoemer(Zoemer soort);                   // bijv. hop toevoegen = melding, sensorfout = alarm
+void  hw_zoemer_kort(int ms);                    // melding die na ms vanzelf stopt (bijv. einde van een maischstap)
 bool  hw_sensor_ok();                            // true als de temperatuursensor weer reageert
+void  hw_sensor_herstart();                      // "Opnieuw proberen": Niels ESP start sensor, verwarming en pomp opnieuw op;
+                                                 // hw_sensor_ok() is pas weer true na een nieuwe meting met ok:true
 
 void  net_verbind_server();                      // verbinding maken, wachten op maischschema
 void  net_verbreek();
