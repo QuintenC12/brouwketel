@@ -17,6 +17,7 @@
 #include "hardware.h"
 
 #define MARGE_MAISCHEN 0.5f   // timer start vanaf doel - 0,5 °C
+#define ZOEMER_KORT_MS 4000   // twee keer drie piepjes (melding = om de 3 s drie piepjes)
 #define KOOKPUNT       98.5f  // vanaf hier telt het koken als "aan de kook"
 
 /* Standaard PID-waarden (pas aan in Instellingen) */
@@ -198,8 +199,10 @@ void brouwer_seconde(float temp, int vermogen) {
             if (brouw.actieve_stap < brouw.aantal_stappen) {
                 brouw.resterend_s = brouw.stappen[brouw.actieve_stap].minuten * 60;
                 brouw.op_temp = false;
+                hw_zoemer_kort(ZOEMER_KORT_MS);   // stap klaar: even piepen, de volgende stap begint vanzelf
                 net_meld("volgende_stap");
             } else {
+                hw_zoemer_kort(ZOEMER_KORT_MS);
                 net_meld("maischen_klaar");
                 brouwer_start_fase(FASE_SPOELEN);
                 ui_ga_naar(SCREEN_ID_SPOELEN);

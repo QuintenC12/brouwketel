@@ -523,14 +523,40 @@ void action_alarm_stil(lv_event_t *e) {
     hw_zoemer(ZOEMER_UIT);
 }
 
-void action_sensor_opnieuw(lv_event_t *e) {
-    if (hw_sensor_ok()) {
-        brouw.sensor_fout = false;
-        hw_zoemer(ZOEMER_UIT);
-        ui_ga_naar(fase_scherm());   // niet ga_terug(): misschien was je intussen op het stopscherm
+/* "Opnieuw proberen": Niels ESP start de sensor, verwarming en pomp opnieuw
+ * op (ketel/herstart). Daarna wachten we even op een nieuwe meting. */
+#define HERSTART_WACHT_MS  4000   // Niels ESP stuurt elke seconde ketel/temp
+#define HERSTART_KIJK_MS    250
+static lv_timer_t *herstart_timer = NULL;
+
+static void sensor_terug() {
+    brouw.sensor_fout = false;
+    hw_zoemer(ZOEMER_UIT);
+    ui_ga_naar(fase_scherm());   // niet ga_terug(): misschien was je intussen op het stopscherm
+}
+
+static void herstart_kijk(lv_timer_t *t) {
+    uint32_t *verstreken = (uint32_t *)lv_timer_get_user_data(t);
+    *verstreken += HERSTART_KIJK_MS;
+    if (!brouw.sensor_fout) {                       // intussen opgelost of sessie gestopt
+    } else if (hw_sensor_ok()) {
+        sensor_terug();
+    } else if (*verstreken < HERSTART_WACHT_MS) {
+        return;                                      // nog even wachten
     } else {
         lv_label_set_text(objects.err_last, "Sensor reageert nog steeds niet");
     }
+    lv_timer_delete(t);
+    herstart_timer = NULL;
+}
+
+void action_sensor_opnieuw(lv_event_t *e) {
+    if (herstart_timer) return;                      // al bezig
+    hw_sensor_herstart();
+    lv_label_set_text(objects.err_last, "Sensor wordt opnieuw opgestart...");
+    static uint32_t verstreken;
+    verstreken = 0;
+    herstart_timer = lv_timer_create(herstart_kijk, HERSTART_KIJK_MS, &verstreken);
 }
 
 /* ======================================================================
