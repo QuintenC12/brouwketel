@@ -428,6 +428,7 @@ void action_start_koken(lv_event_t *e) {
         return;
     }
     ui_toon_kookoverzicht(true);       // automatisch: eerst het overzicht van het koken
+    net_meld("kook_overzicht");        // zodat de webapp ook het overzicht kan tonen
 }
 
 /* Overzicht van het koken (automatisch): "Terug" naar het spoelen, of "Start koken" */
