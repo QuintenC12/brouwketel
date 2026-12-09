@@ -38,6 +38,7 @@ void hw_verwarming_uit()       { }
 void hw_zoemer(Zoemer soort)   { printf("[hw] zoemer: %s\n", soort == ZOEMER_ALARM ? "alarm" : soort == ZOEMER_MELDING ? "melding" : "uit"); }
 void hw_zoemer_kort(int ms)    { printf("[hw] zoemer: melding (%d ms)\n", ms); }
 bool hw_sensor_ok()            { return true; }
+HwFout hw_fout()               { return HW_FOUT_GEEN; }
 void hw_sensor_herstart()      { printf("[hw] sensor opnieuw opstarten\n"); }
 void instellingen_opslaan()    { printf("[cfg] opgeslagen: PID %.2f / %.3f / %.2f\n", brouw.pid_kp, brouw.pid_ki, brouw.pid_kd); }
 void instellingen_laden()      {}

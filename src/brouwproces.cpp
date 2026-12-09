@@ -166,8 +166,12 @@ void brouwer_seconde(float temp, int vermogen) {
             verslag_sensorfout();
             hw_verwarming_uit();
             hw_zoemer(ZOEMER_ALARM);
-            net_meld("sensorfout");
+            HwFout f = hw_fout();
+            net_meld_fout("sensorfout", f == HW_FOUT_GEEN_CONTACT ? "geen contact met de regelaar"
+                                       : f == HW_FOUT_OVERTEMP     ? "overtemperatuur" : "sensor");
             ui_toon_sensorfout(temp);
+        } else if (brouw.sensor_fout) {
+            ui_ververs_sensorfout();
         }
         return;
     }

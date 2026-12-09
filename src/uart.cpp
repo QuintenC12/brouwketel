@@ -16,6 +16,7 @@
  */
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include <Preferences.h>
 #include <esp_random.h>
 #include <string.h>
 #include "ui/screens.h"
@@ -33,9 +34,9 @@
 #define STUUR_MS        200    // zo vaak brouw/stuur (ook de hartslag)
 #define STATUS_MS        1000   // zo vaak brouw/status voor de webapp
 #define MELD_HERHAAL_MS  500    // zo lang wachten op een ack
-#define MELD_POGINGEN    3
+#define MELD_POGINGEN    6      // pogingen MET contact; zonder contact wacht een melding gewoon
 #define VERSLAG_HERHAAL_MS 2000 // brouwverslag: zo lang wachten op een ack ...
-#define VERSLAG_POGINGEN   10   // ... en zo vaak proberen
+#define VERSLAG_POGINGEN   30   // ... en zo vaak proberen terwijl er contact is (zonder contact: blijven wachten)
 #define VERBIND_MAX_MS   30000  // zo lang mag stap 1 (verbinden) duren; op het recept wacht het scherm onbeperkt
 
 static HardwareSerial &niels = Serial;
@@ -50,6 +51,7 @@ static Zoemer  gewenst_zoemer = ZOEMER_UIT;
 static float    temp = -127;
 static int      vermogen = 0;       // uitkomst van de PID op Niels ESP, in %
 static bool     sensor_ok = false;
+static bool     overtemp = false;   // Niels ESP meldt "reden":"overtemperatuur" (verwarming vergrendeld)
 static bool     ooit_temp = false;
 static uint32_t laatste_temp = 0;
 static bool     herstart_bezig = false;    // ketel/herstart gestuurd: ok:true telt pas na HERSTART_NEGEER_MS
@@ -78,7 +80,7 @@ struct Melding {
     uint32_t verstuurd;
     uint8_t  pogingen;
 };
-#define MAX_WACHTEND 8
+#define MAX_WACHTEND 16
 static Melding  wachtend[MAX_WACHTEND];
 static int      aantal_wachtend = 0;
 static uint16_t volgnummer = 0;  // bij het opstarten willekeurig gezet, zie hw_init
@@ -98,6 +100,17 @@ static uint16_t verslag_nr = 0;
 static uint32_t verslag_tijd = 0;
 static uint8_t  verslag_pogingen = 0;        // 0 = niets te versturen
 static void     verslag_herhalen();
+static void     verslag_uit_flash();
+
+/* Het verslag staat ook in flash tot Niels ESP het bevestigt. Valt de stroom
+ * weg of komt er nooit een ack, dan gaat het na de volgende opstart opnieuw. */
+static Preferences verslag_flash;
+static void verslag_bewaren(const char *json) {
+    verslag_flash.begin("verslag", false);
+    if (json) verslag_flash.putString("json", json);
+    else      verslag_flash.remove("json");
+    verslag_flash.end();
+}
 
 /* ---------------- versturen ---------------- */
 
@@ -216,7 +229,12 @@ static void stuur_melding(JsonDocument &doc) {
     niels.print('\n');
 }
 
+static bool contact();
+
+/* Zonder contact met Niels ESP tellen de pogingen niet: de melding blijft
+ * wachten en gaat opnieuw zodra Niels ESP er weer is. */
 static void meldingen_herhalen() {
+    if (!contact()) return;
     for (int i = 0; i < aantal_wachtend; ) {
         Melding &m = wachtend[i];
         if (millis() - m.verstuurd < MELD_HERHAAL_MS) { i++; continue; }
@@ -235,7 +253,11 @@ static void meldingen_herhalen() {
 }
 
 static void ack_ontvangen(uint16_t nr) {
-    if (verslag_pogingen && nr == verslag_nr) { verslag_pogingen = 0; return; }
+    if (verslag_pogingen && nr == verslag_nr) {
+        verslag_pogingen = 0;
+        verslag_bewaren(nullptr);      // aangekomen: niet meer opnieuw sturen na een herstart
+        return;
+    }
     for (int i = 0; i < aantal_wachtend; i++) {
         if (wachtend[i].nr != nr) continue;
         memmove(&wachtend[i], &wachtend[i + 1], sizeof(Melding) * (aantal_wachtend - i - 1));
@@ -390,6 +412,7 @@ static void regel_verwerken(char *regel) {
     if (strcmp(onderwerp, OND_TEMP) == 0) {
         if (!contact()) Serial.println("[uart] contact met Niels ESP");
         sensor_ok = doc["ok"] | false;
+        overtemp = !sensor_ok && strcmp(doc["reden"] | "", "overtemperatuur") == 0;
         if (herstart_bezig) {
             if (millis() - herstart_tijd < HERSTART_NEGEER_MS) sensor_ok = false;
             else herstart_bezig = false;
@@ -442,6 +465,7 @@ void hw_init() {
     niels.begin(NIELS_BAUD);       // standaardpinnen van UART0: IO44 (RX), IO43 (TX)
     volgnummer = (uint16_t)(esp_random() % 60000);   // zie volgend_nr
     kabel_ok = true;
+    verslag_uit_flash();
 }
 
 void hw_tick() {
@@ -533,6 +557,12 @@ bool hw_sensor_ok() {
     return contact() && sensor_ok;
 }
 
+HwFout hw_fout() {
+    if (!contact()) return HW_FOUT_GEEN_CONTACT;
+    if (sensor_ok)  return HW_FOUT_GEEN;
+    return overtemp ? HW_FOUT_OVERTEMP : HW_FOUT_SENSOR;
+}
+
 /* ---------------- net_* (Niels ESP praat met de server) ---------------- */
 
 void net_verbind_server() {
@@ -612,8 +642,9 @@ static void verslag_versturen() {
 
 static void verslag_herhalen() {
     if (!verslag_pogingen || millis() - verslag_tijd < VERSLAG_HERHAAL_MS) return;
+    if (!contact()) { verslag_tijd = millis(); return; }   // zonder contact: wachten, niet tellen
     if (verslag_pogingen >= VERSLAG_POGINGEN) {
-        Serial.printf("[uart] verslag %u kreeg geen ack\n", verslag_nr);
+        Serial.printf("[uart] verslag %u kreeg geen ack (blijft in flash)\n", verslag_nr);
         verslag_pogingen = 0;
         return;
     }
@@ -631,6 +662,17 @@ void net_stuur_verslag(const char *json) {
         return;
     }
     Serial.printf("[net] verslag (%d tekens)\n", n);
+    verslag_bewaren(json);
     verslag_pogingen = 0;
     verslag_versturen();
+}
+
+/* Bij het opstarten: een verslag dat vorige keer niet aankwam opnieuw sturen */
+static void verslag_uit_flash() {
+    verslag_flash.begin("verslag", true);
+    String oud = verslag_flash.getString("json", "");
+    verslag_flash.end();
+    if (oud.length() == 0) return;
+    Serial.println("[net] verslag van de vorige sessie opnieuw sturen");
+    net_stuur_verslag(oud.c_str());
 }
