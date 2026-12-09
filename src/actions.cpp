@@ -545,7 +545,9 @@ static void herstart_kijk(lv_timer_t *t) {
     } else if (*verstreken < HERSTART_WACHT_MS) {
         return;                                      // nog even wachten
     } else {
-        lv_label_set_text(objects.err_last, "Sensor reageert nog steeds niet");
+        lv_label_set_text(objects.err_last, hw_fout() == HW_FOUT_GEEN_CONTACT ? "Nog steeds geen contact met de regelaar"
+                                          : hw_fout() == HW_FOUT_OVERTEMP ? "De ketel is nog te warm"
+                                          : "Sensor reageert nog steeds niet");
     }
     lv_timer_delete(t);
     herstart_timer = NULL;

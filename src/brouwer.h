@@ -129,6 +129,7 @@ void ui_toon_koken();                                   // timer, volgende hop, 
 void ui_toon_kookschema();                              // manueel: kooktijd + hopgiften instellen
 void ui_toon_kookoverzicht(bool zichtbaar);             // automatisch: overzicht van het koken op het spoelscherm
 void ui_toon_sensorfout(float laatste_meting);
+void ui_ververs_sensorfout();              // oorzaak veranderd (bv. contact terug, maar sensor nog kapot)
 void ui_toon_hop_alarm(bool zichtbaar);
 void ui_toon_mout();                                    // pop-up "Mout toevoegen" / "Ketel sluiten" op het maischscherm
 

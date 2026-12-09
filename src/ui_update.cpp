@@ -544,8 +544,48 @@ void ui_toon_kookschema() {
  * Alarmen en meldingen
  * ====================================================================== */
 
+/* Foutscherm: de tekst hangt af van de oorzaak. Geen contact met Niels ESP
+ * is iets anders dan een kapotte PT100, en vraagt om een andere controle.
+ * Titel, uitleg en tip hebben geen naam in EEZ: obj94, obj95 en obj96. */
+static HwFout getoonde_fout = HW_FOUT_GEEN;
+
+void ui_ververs_sensorfout() {
+    HwFout f = hw_fout();
+    if (f == HW_FOUT_GEEN || f == getoonde_fout) return;   // weer ok: laatste oorzaak laten staan
+    getoonde_fout = f;
+    lv_label_set_text(objects.err_target, f == HW_FOUT_GEEN_CONTACT ? "geen contact"
+                                        : f == HW_FOUT_OVERTEMP     ? "te warm" : "sensorfout");
+    switch (f) {
+    case HW_FOUT_GEEN_CONTACT:
+        lv_label_set_text(objects.obj94, "Geen contact met de regelaar");
+        lv_label_set_text(objects.obj95, "Het scherm krijgt geen berichten meer van de regelaar (Niels ESP). "
+                                         "Die zet de verwarming en de pomp zelf uit.");
+        lv_label_set_text(objects.obj96, "Controleer de kabel tussen het scherm en de regelaar, en of de regelaar "
+                                         "stroom heeft. De sessie is gepauzeerd en kan hervat worden zodra het contact terug is.");
+        break;
+    case HW_FOUT_OVERTEMP:
+        lv_label_set_text(objects.obj94, "Te warm");
+        lv_label_set_text(objects.obj95, "De ketel kwam boven de maximumtemperatuur. De regelaar heeft de "
+                                         "verwarming vergrendeld.");
+        lv_label_set_text(objects.obj96, "Laat de ketel afkoelen en druk dan op Opnieuw proberen. "
+                                         "De sessie is gepauzeerd en kan daarna hervat worden.");
+        break;
+    default:
+        lv_label_set_text(objects.obj94, "Sensorfout");
+        lv_label_set_text(objects.obj95, "De temperatuursensor geeft geen geldige waarde. Verwarming en pomp "
+                                         "zijn uit veiligheid uitgeschakeld.");
+        lv_label_set_text(objects.obj96, "Controleer de kabel en de aansluiting van de sensor. De sessie is "
+                                         "gepauzeerd en kan hervat worden zodra de sensor weer werkt.");
+        break;
+    }
+}
+
 void ui_toon_sensorfout(float laatste) {
-    lv_label_set_text_fmt(objects.err_last, "Laatste meting: %.1f °C", laatste);
+    getoonde_fout = HW_FOUT_GEEN;
+    ui_ververs_sensorfout();
+    if (laatste > -100) lv_label_set_text_fmt(objects.err_last, "Laatste meting: %.1f °C", laatste);
+    else                lv_label_set_text(objects.err_last, hw_fout() == HW_FOUT_GEEN_CONTACT
+                                                            ? "Geen meting ontvangen" : "Geen geldige meting");
     ui_ga_naar(SCREEN_ID_SENSOR_FOUT);
 }
 
