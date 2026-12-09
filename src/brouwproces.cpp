@@ -144,6 +144,11 @@ const char *brouwer_recept_overnemen(const Recept &r) {
     brouw.aantal_stappen = r.aantal_stappen;
     memcpy(brouw.hops, r.hops, sizeof(HopGift) * r.aantal_hops);
     brouw.aantal_hops = r.aantal_hops;
+    // Volgorde zoals het koken ze verwacht: eerst de gift met de meeste minuten
+    for (int i = 1; i < brouw.aantal_hops; i++)
+        for (int j = i; j > 0 && brouw.hops[j].minuten > brouw.hops[j - 1].minuten; j--) {
+            HopGift t = brouw.hops[j]; brouw.hops[j] = brouw.hops[j - 1]; brouw.hops[j - 1] = t;
+        }
     brouw.kooktijd_min = r.kooktijd_min;
     brouw.aantal_mouten = r.aantal_mouten < 0 ? 0 : r.aantal_mouten > MAX_MOUT ? MAX_MOUT : r.aantal_mouten;
     memcpy(brouw.mouten, r.mouten, sizeof brouw.mouten[0] * brouw.aantal_mouten);
@@ -221,7 +226,10 @@ void brouwer_seconde(float temp, int vermogen) {
             net_meld("hop_alarm");
             ui_toon_hop_alarm(true);
         }
-        if (brouw.op_temp && brouw.resterend_s == 0) { koken_klaar(); return; }
+        // Klaar als de tijd om is en elke gift bevestigd is: een hop van 0 min
+        // (bij het uitschakelen) wacht zo eerst op "Hop toegevoegd".
+        if (brouw.op_temp && brouw.resterend_s == 0 && !brouw.hop_alarm_actief &&
+            brouw.hop_volgende >= brouw.aantal_hops) { koken_klaar(); return; }
         ui_toon_koken();
         break;
     }
