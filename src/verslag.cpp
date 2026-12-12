@@ -3,7 +3,7 @@
  *
  * Tijdens de sessie houdt het scherm hier bij:
  *   - het plan (het recept zoals het binnenkwam, of de stappen bij de start in manueel)
- *   - per maischstap hoe lang hij echt duurde (opwarmen en pauzes meegerekend)
+ *   - per maischstap hoe lang de timer echt liep (zonder pauzes), en het opwarmen apart
  *   - hoe lang spoelen en koken duurden, en wanneer elke hop echt toegevoegd is
  *   - het aantal pauzes en sensorfouten
  * De echte temperaturen, tijden, SG en pH staan in brouw.stappen (die kan je
@@ -81,12 +81,14 @@ void verslag_seconde() {
     switch (brouw.fase) {
     case FASE_MAISCHEN:
         if (brouw.actieve_stap < MAX_STAPPEN) {
+            if (brouw.op_temp && brouw.gepauzeerd) break;   // pauze telt niet mee: alleen de tijd dat de timer echt liep
             if (brouw.op_temp) v.stap_s[brouw.actieve_stap]++;
             else               v.stap_opwarm_s[brouw.actieve_stap]++;
         }
         break;
     case FASE_SPOELEN: v.spoelen_s++; break;
     case FASE_KOKEN:
+        if (brouw.op_temp && brouw.gepauzeerd) break;
         if (brouw.op_temp) v.koken_s++;
         else               v.kook_opwarm_s++;
         break;
@@ -204,11 +206,11 @@ static void meting_tekst(char *buf, int n, const char *voor, float w, int decima
     else       snprintf(buf, n, "%s-", voor);
 }
 
-/* "8 min + 5 opwarmen": de tijd dat de timer liep, en het opwarmen ervoor apart */
-static void echte_duur_tekst(char *buf, int n, uint32_t timer_s, uint32_t opwarmen_s) {
-    uint32_t min = (timer_s + 30) / 60, opw = (opwarmen_s + 30) / 60;
-    if (opw > 0) snprintf(buf, n, "%lu min + %lu opwarmen", (unsigned long)min, (unsigned long)opw);
-    else         snprintf(buf, n, "%lu min", (unsigned long)min);
+/* Hoe lang de timer van de stap echt liep (zonder opwarmen). Werd de tijd
+ * tijdens de stap aangepast (10 min gepland, na 3 min naar 5 min), dan is dat
+ * hier 5 min; langer maken (naar 15 min) geeft 15 min. */
+static void echte_duur_tekst(char *buf, int n, uint32_t timer_s) {
+    snprintf(buf, n, "%lu min", (unsigned long)((timer_s + 30) / 60));
 }
 
 /* Echte duur oranje als ze meer dan een halve minuut van de planning afwijkt */
@@ -261,7 +263,7 @@ void ui_toon_overzicht() {
         // Gepland = het recept (of het schema bij de start); echt = hoe lang de timer echt liep
         if (plan) snprintf(t2, sizeof t2, "%d min", v.plan[i].minuten);
         else      snprintf(t2, sizeof t2, "-");
-        echte_duur_tekst(t3, sizeof t3, v.stap_s[i], v.stap_opwarm_s[i]);
+        echte_duur_tekst(t3, sizeof t3, v.stap_s[i]);
         meting_tekst(sg, sizeof sg, "", s.sg, 3);
         meting_tekst(ph, sizeof ph, "pH ", s.ph, 2);
         vul(r, naam, t1, t2, t3, sg, ph);
@@ -272,7 +274,7 @@ void ui_toon_overzicht() {
                 objects.ov_kook_duur, objects.ov_kook_sg, objects.ov_kook_ph };
     snprintf(t2, sizeof t2, "%d min", v.plan_kooktijd > 0 ? v.plan_kooktijd : brouw.kooktijd_min);
     int kook_plan = v.plan_kooktijd > 0 ? v.plan_kooktijd : brouw.kooktijd_min;
-    if (v.koken_gestart) echte_duur_tekst(t3, sizeof t3, v.koken_s, v.kook_opwarm_s);
+    if (v.koken_gestart) echte_duur_tekst(t3, sizeof t3, v.koken_s);
     else                 snprintf(t3, sizeof t3, "niet gestart");
     meting_tekst(sg, sizeof sg, "", v.kook_sg, 3);
     meting_tekst(ph, sizeof ph, "pH ", v.kook_ph, 2);
