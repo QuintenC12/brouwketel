@@ -485,6 +485,22 @@ static HopRij kook_rij(int i) {
     }
 }
 
+/* Spoelscherm: de hoeveelheid spoelwater uit het recept, groot onder de titel */
+void ui_toon_spoelwater() {
+    if (brouw.spoelwater_l > 0) {
+        char l[16];
+        snprintf(l, sizeof l, "%.1f", brouw.spoelwater_l);
+        for (char *c = l; *c; c++) if (*c == '.') *c = ',';   // 18,0 L
+        lv_label_set_text_fmt(objects.rinse_info, "Spoel met %s L water", l);
+        lv_obj_set_style_text_font(objects.rinse_info, &lv_font_montserrat_20, 0);
+        txt(objects.rinse_info, KLEUR_TXT);
+    } else {
+        lv_label_set_text(objects.rinse_info, "Maischen klaar - alle stappen voltooid");
+        lv_obj_set_style_text_font(objects.rinse_info, &lv_font_montserrat_14, 0);
+        txt(objects.rinse_info, 0x2fa36b);
+    }
+}
+
 void ui_toon_kookoverzicht(bool zichtbaar) {
     toon(objects.rinse_kook, zichtbaar);
     if (!zichtbaar) return;

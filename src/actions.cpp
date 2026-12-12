@@ -81,6 +81,7 @@ void action_start_manueel(lv_event_t *e) {
         brouw.stappen[0] = { MAN_STAP_TEMP, MAN_STAP_MIN, 0 };
         brouw.aantal_mouten = 0;           // manueel: geen moutlijst
     }
+    brouw.spoelwater_l = 0;                // manueel: spoelwater niet bekend
     brouw.automatisch = false;
     brouw.kooktijd_min = MAN_KOOKTIJD_MIN;
     brouw.aantal_hops = 0;

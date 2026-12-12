@@ -77,6 +77,7 @@ static void demo_recept() {
     brouw.stappen[2] = { 72, 1, 0 };
     brouw.stappen[3] = { 78, 1, 0 };
     brouw.kooktijd_min = 40;
+    brouw.spoelwater_l = 18.0f;
     brouw.aantal_hops = 8;                  // meer dan 5: de kooklijst scrolt
     brouw.hops[0] = { "Magnum - 25 g", 40 };
     brouw.hops[1] = { "Dextrose - 250 g", 40, true };
