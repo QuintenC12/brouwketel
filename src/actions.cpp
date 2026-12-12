@@ -145,6 +145,24 @@ static bool edit_is_lopende_stap() {
 static void toon_edit_waarden() {
     lv_label_set_text_fmt(objects.edit_set_temp, "%d °C", edit_temp);
     lv_label_set_text_fmt(objects.edit_set_time, "%d min", edit_min);
+    // Lopende stap: de tijd is de totale duur van de stap. Toon wat er al
+    // voorbij is en wat er met de nieuwe tijd nog overblijft.
+    if (!edit_is_lopende_stap()) return;
+    char t[16], r[16];
+    if (brouw.op_temp) {
+        int32_t verstreken = brouw.stappen[edit_stap].minuten * 60 - (int32_t)brouw.resterend_s;
+        if (verstreken < 0) verstreken = 0;
+        int32_t rest = edit_min * 60 - verstreken;
+        tijd_tekst(t, sizeof t, verstreken);
+        if (rest > 0) {
+            tijd_tekst(r, sizeof r, rest);
+            lv_label_set_text_fmt(objects.edit_info, "Al %s voorbij  -  met %d min totaal nog %s", t, edit_min, r);
+        } else {
+            lv_label_set_text_fmt(objects.edit_info, "Al %s voorbij  -  met %d min is de stap meteen klaar", t, edit_min);
+        }
+    } else {
+        lv_label_set_text_fmt(objects.edit_info, "Nog aan het opwarmen  -  daarna %d min", edit_min);
+    }
 }
 
 static void open_edit(int stap, ScreensEnum bron) {
@@ -155,9 +173,7 @@ static void open_edit(int stap, ScreensEnum bron) {
     edit_min  = brouw.stappen[stap].minuten;
     lv_label_set_text_fmt(objects.edit_title, "Stap %d aanpassen", stap + 1);
     if (edit_is_lopende_stap()) {
-        char t[16];
-        tijd_tekst(t, sizeof t, brouw.resterend_s);
-        lv_label_set_text_fmt(objects.edit_info, "Nog %s van %d:00", t, brouw.stappen[stap].minuten);
+        // tekst komt uit toon_edit_waarden (verandert mee met de tijd)
     } else if (bron == SCREEN_ID_MAISCHEN_PAUZE && stap < brouw.actieve_stap) {
         lv_label_set_text(objects.edit_info, "Deze stap is al voltooid");
     } else {
