@@ -82,6 +82,7 @@ void brouwer_start_fase(Fase f) {
         ui_toon_koken();
         break;
     case FASE_SPOELEN:
+        ui_toon_spoelwater();
         ui_toon_kookoverzicht(false);
         ui_selecteer_sg_rij(-1);   // SG-knop wijst nu naar de laatste stap
         hw_verwarming_uit();
@@ -152,6 +153,7 @@ const char *brouwer_recept_overnemen(const Recept &r) {
     brouw.kooktijd_min = r.kooktijd_min;
     brouw.aantal_mouten = r.aantal_mouten < 0 ? 0 : r.aantal_mouten > MAX_MOUT ? MAX_MOUT : r.aantal_mouten;
     memcpy(brouw.mouten, r.mouten, sizeof brouw.mouten[0] * brouw.aantal_mouten);
+    brouw.spoelwater_l = r.spoelwater_l > 0 && r.spoelwater_l < 1000 ? r.spoelwater_l : 0;
     verslag_onthoud_recept(r);   // dit is het plan voor het brouwverslag
     return nullptr;
 }

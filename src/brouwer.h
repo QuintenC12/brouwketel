@@ -48,6 +48,7 @@ struct Recept {
     int kooktijd_min;
     char mouten[MAX_MOUT][MOUT_NAAM];   // bv. "4,2 kg Pale Ale" (mag leeg zijn)
     int aantal_mouten;
+    float spoelwater_l;                  // spoelwater in liter (0 = niet bekend)
 };
 
 enum Fase { FASE_GEEN, FASE_MAISCHEN, FASE_SPOELEN, FASE_KOKEN };
@@ -67,6 +68,7 @@ struct BrouwStatus {
     int kooktijd_min;
     char mouten[MAX_MOUT][MOUT_NAAM];     // mout om toe te voegen bij stap 1 (leeg = niet bekend)
     int aantal_mouten;
+    float spoelwater_l;                 // spoelwater uit het recept, in liter (0 = niet bekend)
 
     // Procestoestand
     Fase fase;
@@ -129,6 +131,7 @@ void ui_toon_koken();                                   // timer, volgende hop, 
 void ui_toon_kookschema();                              // manueel: kooktijd + hopgiften instellen
 void ui_toon_kookoverzicht(bool zichtbaar);             // automatisch: overzicht van het koken op het spoelscherm
 void ui_toon_sensorfout(float laatste_meting);
+void ui_toon_spoelwater();                 // spoelscherm: hoeveel spoelwater (uit het recept)
 void ui_ververs_sensorfout();              // oorzaak veranderd (bv. contact terug, maar sensor nog kapot)
 void ui_toon_hop_alarm(bool zichtbaar);
 void ui_toon_mout();                                    // pop-up "Mout toevoegen" / "Ketel sluiten" op het maischscherm

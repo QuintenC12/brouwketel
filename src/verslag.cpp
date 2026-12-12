@@ -3,7 +3,7 @@
  *
  * Tijdens de sessie houdt het scherm hier bij:
  *   - het plan (het recept zoals het binnenkwam, of de stappen bij de start in manueel)
- *   - per maischstap hoe lang hij echt duurde (opwarmen en pauzes meegerekend)
+ *   - per maischstap hoe lang de timer echt liep (zonder pauzes), en het opwarmen apart
  *   - hoe lang spoelen en koken duurden, en wanneer elke hop echt toegevoegd is
  *   - het aantal pauzes en sensorfouten
  * De echte temperaturen, tijden, SG en pH staan in brouw.stappen (die kan je
@@ -81,12 +81,14 @@ void verslag_seconde() {
     switch (brouw.fase) {
     case FASE_MAISCHEN:
         if (brouw.actieve_stap < MAX_STAPPEN) {
+            if (brouw.op_temp && brouw.gepauzeerd) break;   // pauze telt niet mee: alleen de tijd dat de timer echt liep
             if (brouw.op_temp) v.stap_s[brouw.actieve_stap]++;
             else               v.stap_opwarm_s[brouw.actieve_stap]++;
         }
         break;
     case FASE_SPOELEN: v.spoelen_s++; break;
     case FASE_KOKEN:
+        if (brouw.op_temp && brouw.gepauzeerd) break;
         if (brouw.op_temp) v.koken_s++;
         else               v.kook_opwarm_s++;
         break;
@@ -204,6 +206,20 @@ static void meting_tekst(char *buf, int n, const char *voor, float w, int decima
     else       snprintf(buf, n, "%s-", voor);
 }
 
+/* Hoe lang de timer van de stap echt liep (zonder opwarmen). Werd de tijd
+ * tijdens de stap aangepast (10 min gepland, na 3 min naar 5 min), dan is dat
+ * hier 5 min; langer maken (naar 15 min) geeft 15 min. */
+static void echte_duur_tekst(char *buf, int n, uint32_t timer_s) {
+    snprintf(buf, n, "%lu min", (unsigned long)((timer_s + 30) / 60));
+}
+
+/* Echte duur oranje als ze meer dan een halve minuut van de planning afwijkt */
+static void kleur_afwijking(lv_obj_t *label, uint32_t timer_s, int plan_min) {
+    int32_t verschil = (int32_t)timer_s - plan_min * 60;
+    bool anders = plan_min > 0 && (verschil > 30 || verschil < -30);
+    lv_obj_set_style_text_color(label, lv_color_hex(anders ? 0xf6c46e : 0xe8eaed), 0);
+}
+
 struct OvRij { lv_obj_t *rij, *naam, *temp, *tijd, *duur, *sg, *ph; };
 
 static OvRij ov_rij(int i) {
@@ -227,9 +243,10 @@ static void vul(OvRij r, const char *naam, const char *temp, const char *tijd,
 
 /* Vult het overzicht met de echte waarden (ook al is het verslag al verstuurd) */
 void ui_toon_overzicht() {
-    char t1[16], t2[16], t3[24], sg[16], ph[16], info[96];
+    char t1[24], t2[16], t3[40], sg[16], ph[16], info[128];
     duur_tekst(t3, sizeof t3, v.totaal_s);
-    snprintf(info, sizeof info, "%s  |  totale duur %s", v.recept, t3);
+    snprintf(info, sizeof info, "%s  |  totale duur %s  |  %d %s", v.recept, t3,
+             v.pauzes, v.pauzes == 1 ? "pauze" : "pauzes");
     lv_label_set_text(objects.ov_info, info);
 
     for (int i = 0; i < MAX_STAPPEN; i++) {
@@ -239,21 +256,28 @@ void ui_toon_overzicht() {
         const MaischStap &s = brouw.stappen[i];
         char naam[12];
         snprintf(naam, sizeof naam, "Stap %d", i + 1);
-        snprintf(t1, sizeof t1, "%d °C", s.temp);
-        // Gepland = het recept van de server; echt = zoals ingesteld op het scherm
-        if (i < v.plan_aantal) snprintf(t2, sizeof t2, "%d min", v.plan[i].minuten);
-        else                   snprintf(t2, sizeof t2, "-");
-        snprintf(t3, sizeof t3, "%d min", s.minuten);
+        // Temperatuur aangepast tijdens de sessie? Dan gepland -> echt
+        bool plan = i < v.plan_aantal;
+        if (plan && v.plan[i].temp != s.temp) snprintf(t1, sizeof t1, "%d > %d °C", v.plan[i].temp, s.temp);
+        else                                  snprintf(t1, sizeof t1, "%d °C", s.temp);
+        // Gepland = het recept (of het schema bij de start); echt = hoe lang de timer echt liep
+        if (plan) snprintf(t2, sizeof t2, "%d min", v.plan[i].minuten);
+        else      snprintf(t2, sizeof t2, "-");
+        echte_duur_tekst(t3, sizeof t3, v.stap_s[i]);
         meting_tekst(sg, sizeof sg, "", s.sg, 3);
         meting_tekst(ph, sizeof ph, "pH ", s.ph, 2);
         vul(r, naam, t1, t2, t3, sg, ph);
+        kleur_afwijking(r.duur, v.stap_s[i], plan ? v.plan[i].minuten : 0);
     }
 
     OvRij k = { objects.ov_kook, objects.ov_kook_name, objects.ov_kook_temp, objects.ov_kook_time,
                 objects.ov_kook_duur, objects.ov_kook_sg, objects.ov_kook_ph };
     snprintf(t2, sizeof t2, "%d min", v.plan_kooktijd > 0 ? v.plan_kooktijd : brouw.kooktijd_min);
-    snprintf(t3, sizeof t3, "%d min", brouw.kooktijd_min);
+    int kook_plan = v.plan_kooktijd > 0 ? v.plan_kooktijd : brouw.kooktijd_min;
+    if (v.koken_gestart) echte_duur_tekst(t3, sizeof t3, v.koken_s);
+    else                 snprintf(t3, sizeof t3, "niet gestart");
     meting_tekst(sg, sizeof sg, "", v.kook_sg, 3);
     meting_tekst(ph, sizeof ph, "pH ", v.kook_ph, 2);
-    vul(k, "Koken", "-", t2, t3, sg, ph);
+    vul(k, "Koken", "100 °C", t2, t3, sg, ph);
+    kleur_afwijking(k.duur, v.koken_s, v.koken_gestart ? kook_plan : 0);
 }

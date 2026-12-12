@@ -287,6 +287,7 @@ static const char *recept_overnemen(JsonDocument &doc) {
     Recept r;
     strlcpy(r.naam, doc["naam"] | "Recept", sizeof r.naam);
     r.kooktijd_min = doc["kooktijd"] | 0;
+    r.spoelwater_l = doc["spoelwater"] | 0.0f;   // ontbreekt = niet bekend
     r.aantal_stappen = 0;
     for (JsonObjectConst s : stappen)
         r.stappen[r.aantal_stappen++] = { s["temp"] | 0, s["min"] | 0, 0 };
