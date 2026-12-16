@@ -600,6 +600,14 @@ void net_meld(const char *gebeurtenis) {
     } else if (strcmp(gebeurtenis, "hop_toegevoegd") == 0 && brouw.hop_volgende > 0) {
         doc["hop"] = brouw.hops[brouw.hop_volgende - 1].naam;   // hop_volgende is al opgeschoven
         if (brouw.hops[brouw.hop_volgende - 1].extra) doc["extra"] = true;
+    } else if (strcmp(gebeurtenis, "schema_gewijzigd") == 0) {
+        // de webapp neemt het nieuwe maischschema over (zelfde namen als in het recept)
+        JsonArray stappen = doc["stappen"].to<JsonArray>();
+        for (int i = 0; i < brouw.aantal_stappen; i++) {
+            JsonObject s = stappen.add<JsonObject>();
+            s["temperature_c"] = brouw.stappen[i].temp;
+            s["duration_min"] = brouw.stappen[i].minuten;
+        }
     }
     stuur_melding(doc);
 }
