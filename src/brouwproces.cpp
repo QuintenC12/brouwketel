@@ -82,6 +82,7 @@ void brouwer_start_fase(Fase f) {
         ui_toon_koken();
         break;
     case FASE_SPOELEN:
+        brouw.resterend_s = 0;       // geen timer bij het spoelen
         ui_toon_spoelwater();
         ui_toon_kookoverzicht(false);
         ui_selecteer_sg_rij(-1);   // SG-knop wijst nu naar de laatste stap
@@ -91,6 +92,7 @@ void brouwer_start_fase(Fase f) {
         ui_toon_pomp();             // de pompknop in de zijbalk rood maken
         break;
     case FASE_GEEN:
+        brouw.resterend_s = 0;       // gestopt of klaar: brouw/status toont geen resttijd meer
         hw_verwarming_uit();
         break;
     }
