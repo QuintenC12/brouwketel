@@ -10,3 +10,8 @@
 #include <stdbool.h>
 
 bool board_init();
+
+/* Beeld opnieuw synchroniseren met het paneel. Nodig na een schrijfactie in
+ * het flashgeheugen (Preferences): dan staat de cache even uit, krijgt het
+ * paneel te laat zijn pixels en schuift het beeld op. */
+void board_scherm_herstel();

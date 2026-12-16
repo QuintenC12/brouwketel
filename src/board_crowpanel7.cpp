@@ -47,7 +47,10 @@ static bool IRAM_ATTR bij_vsync(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_
 static bool scherm_init(void **fb0, void **fb1) {
     esp_lcd_rgb_panel_config_t cfg = {};
     cfg.clk_src = LCD_CLK_SRC_PLL160M;
-    cfg.timings.pclk_hz = 24000000;
+    // 16 MHz (zoals in Elecrow's voorbeelden) i.p.v. 24 MHz: het PSRAM moet het
+    // beeld minder snel aanleveren. Bij 24 MHz liep de pixelstroom soms achter en
+    // verschoof het beeld (vreemde lijntjes). Nog altijd ~33 beelden per seconde.
+    cfg.timings.pclk_hz = 16000000;
     cfg.timings.h_res = SCHERM_B;
     cfg.timings.v_res = SCHERM_H;
     cfg.timings.hsync_pulse_width = 48;
@@ -64,7 +67,7 @@ static bool scherm_init(void **fb0, void **fb1) {
     cfg.data_width = 16;
     cfg.bits_per_pixel = 16;
     cfg.num_fbs = 2;
-    cfg.bounce_buffer_size_px = SCHERM_B * 10;
+    cfg.bounce_buffer_size_px = SCHERM_B * 20;   // meer marge als het PSRAM even druk is
     cfg.dma_burst_size = 64;
     cfg.hsync_gpio_num = 39;
     cfg.vsync_gpio_num = 40;
@@ -92,6 +95,15 @@ static bool scherm_init(void **fb0, void **fb1) {
     memset(*fb0, 0, SCHERM_B * SCHERM_H * 2);
     memset(*fb1, 0, SCHERM_B * SCHERM_H * 2);
     return true;
+}
+
+void board_scherm_herstel() {
+    if (paneel) esp_lcd_rgb_panel_restart(paneel);
+}
+
+/* Vangnet: is het beeld toch eens verschoven, dan staat het binnen 5 s weer goed */
+static void herstel_timer(lv_timer_t *) {
+    board_scherm_herstel();
 }
 
 /* LVGL heeft (een deel van) een framebuffer getekend. Na het laatste deel
@@ -205,6 +217,7 @@ bool board_init() {
     lv_display_set_color_format(disp, LV_COLOR_FORMAT_RGB565);
     lv_display_set_buffers(disp, fb0, fb1, SCHERM_B * SCHERM_H * 2, LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_flush_cb(disp, scherm_flush);
+    lv_timer_create(herstel_timer, 5000, nullptr);
 
     touch_init();
     lv_indev_t *touch = lv_indev_create();
