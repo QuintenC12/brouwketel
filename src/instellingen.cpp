@@ -12,6 +12,7 @@
 #include <Preferences.h>
 #include <string.h>
 #include "hardware.h"
+#include "board.h"
 #include "brouwer.h"
 
 static Preferences prefs;
@@ -22,6 +23,7 @@ void instellingen_opslaan() {
     prefs.putFloat("ki", brouw.pid_ki);
     prefs.putFloat("kd", brouw.pid_kd);
     prefs.end();
+    board_scherm_herstel();   // flash schrijven kan het beeld doen verschuiven
     Serial.println("[cfg] instellingen opgeslagen");
 }
 

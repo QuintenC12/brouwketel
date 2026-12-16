@@ -22,6 +22,7 @@
 #include "ui/screens.h"
 #include "ui/actions.h"
 #include "hardware.h"
+#include "board.h"
 #include "brouwer.h"
 #include "niels_uart.h"
 
@@ -110,6 +111,7 @@ static void verslag_bewaren(const char *json) {
     if (json) verslag_flash.putString("json", json);
     else      verslag_flash.remove("json");
     verslag_flash.end();
+    board_scherm_herstel();   // flash schrijven kan het beeld doen verschuiven
 }
 
 /* ---------------- versturen ---------------- */
