@@ -77,7 +77,7 @@ static uint32_t verbind_tijd = 0;
 // Meldingen die nog op een ack wachten
 struct Melding {
     uint16_t nr;
-    char     regel[160];
+    char     regel[320];   // schema_gewijzigd met 4 stappen is ~230 tekens
     uint32_t verstuurd;
     uint8_t  pogingen;
 };
