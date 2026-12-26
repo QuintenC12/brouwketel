@@ -71,5 +71,6 @@
                                                // het scherm toont ze alleen op Instellingen
 
 /* Hoort een kant langer dan dit niets, dan gaat hij uit van een fout:
- * Niels ESP zet verwarming, pomp en zoemer uit; het scherm toont een sensorfout. */
+ * Niels ESP zet verwarming, pomp en zoemer uit; het scherm verstuurt geen meldingen
+ * meer. Het foutscherm komt iets later (FOUT_STIL_MS in src/uart.cpp). */
 #define NIELS_STIL_MAX_MS 2000
