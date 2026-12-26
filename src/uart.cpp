@@ -26,11 +26,16 @@
 #include "brouwer.h"
 #include "niels_uart.h"
 
-// Niels ESP hangt aan de UART0-aansluiting van het CrowPanel: IO43 (TX) en IO44 (RX).
-// Dat is dezelfde UART als Serial en de USB-kabel. De debugberichten gaan dus
-// ook naar Niels ESP, maar die negeert regels die hij niet kent. In de seriële
-// monitor zie je alleen wat het scherm stuurt, niet wat Niels ESP terugstuurt.
-// Hang Niels ESP los tijdens het uploaden: hij stoort op dezelfde lijn.
+// Niels ESP hangt aan twee poorten van het CrowPanel:
+//   UART0-poort   IO43 = TX (naar Niels ESP) en GND
+//   GPIO_D-poort  IO38 = RX (van Niels ESP)
+// Niet de gewone RX (IO44): daar kwamen berichten van Niels ESP niet of maar af en
+// toe aan. Vermoedelijk stoort de USB-chip van het scherm, die op dezelfde lijn zit.
+// Het blijft dezelfde UART als Serial. De debugberichten gaan dus ook naar
+// Niels ESP, maar die negeert regels die hij niet kent. In de seriële monitor
+// zie je alleen wat het scherm stuurt, niet wat Niels ESP terugstuurt.
+#define PIN_NIELS_RX 38
+#define PIN_NIELS_TX 43
 
 #define STUUR_MS        200    // zo vaak brouw/stuur (ook de hartslag)
 #define STATUS_MS        1000   // zo vaak brouw/status voor de webapp
@@ -485,7 +490,7 @@ static void lees_kabel() {
 void hw_init() {
     niels.end();                   // main.cpp heeft Serial al gestart
     niels.setRxBufferSize(2048);   // het recept is één lange regel
-    niels.begin(NIELS_BAUD);       // standaardpinnen van UART0: IO44 (RX), IO43 (TX)
+    niels.begin(NIELS_BAUD, SERIAL_8N1, PIN_NIELS_RX, PIN_NIELS_TX);
     volgnummer = (uint16_t)(esp_random() % 60000);   // zie volgend_nr
     kabel_ok = true;
     verslag_uit_flash();
