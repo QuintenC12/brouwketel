@@ -58,6 +58,12 @@ static uint32_t laatste_temp = 0;
 static bool     herstart_bezig = false;    // ketel/herstart gestuurd: ok:true telt pas na HERSTART_NEGEER_MS
 static uint32_t herstart_tijd = 0;
 #define HERSTART_NEGEER_MS 300             // een ketel/temp van vlak voor de herstart telt niet
+
+// Het foutscherm komt niet bij één storing van een seconde, pas als het blijft duren.
+// Niels ESP wacht hier niet op: die zet de verwarming bij een slechte meting zelf meteen uit.
+#define SLECHTE_METINGEN_MAX 3             // zoveel slechte metingen na elkaar = sensorfout
+#define FOUT_STIL_MS         4000          // zo lang geen ketel/temp = geen contact
+static int      slechte_metingen = 0;
 static uint32_t zoemer_tot = 0;            // hw_zoemer_kort: zoemer uit op dit moment (0 = niet)
 
 // Configuratiemodus (schakelaar op Instellingen) en wat Niels ESP over het netwerk meldt
@@ -272,6 +278,10 @@ static void ack_ontvangen(uint16_t nr) {
 
 static bool contact() { return ooit_temp && millis() - laatste_temp < NIELS_STIL_MAX_MS; }
 
+/* Voor het foutscherm: iets geduldiger dan contact(). De meldingen en het verslag
+ * blijven contact() gebruiken, zodat ze tijdens een stilte geen pogingen verbruiken. */
+static bool contact_voor_fout() { return ooit_temp && millis() - laatste_temp < FOUT_STIL_MS; }
+
 static void verbinden_mislukt(int stap) {
     Serial.printf("[net] verbinden mislukt bij stap %d\n", stap);
     ui_verbind_stap(stap, VS_FOUT);
@@ -414,13 +424,23 @@ static void regel_verwerken(char *regel) {
 
     if (strcmp(onderwerp, OND_TEMP) == 0) {
         if (!contact()) Serial.println("[uart] contact met Niels ESP");
-        sensor_ok = doc["ok"] | false;
-        overtemp = !sensor_ok && strcmp(doc["reden"] | "", "overtemperatuur") == 0;
+        bool goed = doc["ok"] | false;
+        overtemp = !goed && strcmp(doc["reden"] | "", "overtemperatuur") == 0;
         if (herstart_bezig) {
-            if (millis() - herstart_tijd < HERSTART_NEGEER_MS) sensor_ok = false;
+            if (millis() - herstart_tijd < HERSTART_NEGEER_MS) goed = false;
             else herstart_bezig = false;
         }
-        temp = doc["temp"] | -127.0f;
+        if (goed) {
+            slechte_metingen = 0;
+            sensor_ok = true;
+            temp = doc["temp"] | -127.0f;
+        } else {
+            // De laatste goede temperatuur blijft staan tot het er te veel zijn.
+            // Overtemperatuur is geen storing: die telt meteen.
+            slechte_metingen++;
+            Serial.printf("[uart] slechte meting %d\n", slechte_metingen);
+            if (overtemp || slechte_metingen >= SLECHTE_METINGEN_MAX) sensor_ok = false;
+        }
         vermogen = doc["vermogen"] | 0;
         laatste_temp = millis();
         ooit_temp = true;
@@ -557,11 +577,11 @@ void hw_sensor_herstart() {
 }
 
 bool hw_sensor_ok() {
-    return contact() && sensor_ok;
+    return contact_voor_fout() && sensor_ok;
 }
 
 HwFout hw_fout() {
-    if (!contact()) return HW_FOUT_GEEN_CONTACT;
+    if (!contact_voor_fout()) return HW_FOUT_GEEN_CONTACT;
     if (sensor_ok)  return HW_FOUT_GEEN;
     return overtemp ? HW_FOUT_OVERTEMP : HW_FOUT_SENSOR;
 }
